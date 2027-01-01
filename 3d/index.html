@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Art in Motion 3D</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#15171c;color:#fff;color-scheme:dark;font:16px/1.45 Poppins,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%!important;height:100%!important;touch-action:none;outline:none}
+header{position:fixed;inset:0 0 auto 0;padding:16px 18px;pointer-events:none;border-top:6px solid #b45309}
+h1{margin-right:76px!important;font-size:25px;line-height:1.1;margin:0 0 4px;font-weight:700}
+header p{margin:0;color:#d5d8df}#stat{font-size:14px;color:#aeb4c0}
+#next{position:fixed;top:18px;right:14px;z-index:2;color:#fff;background:#30343d;border-radius:10px;padding:11px 14px;font-size:14.5px;font-weight:600;text-decoration:none}#next:focus-visible{outline:3px solid #ffb86b;outline-offset:2px}
+#load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;padding:24px;font-size:18px}
+footer{position:fixed;inset:auto 0 0 0;padding:10px 14px 18px;background:rgba(21,23,28,.86)}
+#tip{margin:0 0 8px;font-size:14px;color:#d5d8df;text-align:center}
+.row{display:flex;gap:8px;max-width:620px;margin:auto}
+button{flex:1;min-height:48px;padding:8px 2px;border:0;border-radius:10px;background:#30343d;color:#fff;font:inherit;font-weight:600;font-size:14.5px;cursor:pointer}
+button[aria-pressed=true]{background:#fff;color:#15171c}
+button:focus-visible{outline:3px solid #ffb86b;outline-offset:2px}
+#note{max-width:620px;margin:8px auto 0;font-size:13px;color:#aeb4c0;text-align:center}
+[hidden]{display:none!important}
+</style></head><body>
+<header><h1 id="title"></h1><p id="by"></p><p id="stat"></p></header><a id="next" aria-label="Next sword">Next</a>
+<div id="load" role="status">Loading the 3D model</div>
+<footer hidden><p id="tip">Drag to turn. Pinch or scroll to zoom.</p>
+<div class="row"><button data-m="tex">Textured</button><button data-m="solid">Solid</button><button data-m="wire">Wireframe</button><button id="reset">Reset</button></div><p id="note" hidden></p></footer>
+<script type="importmap">{"imports":{"three":"../lib/three.js","three/addons/":"../lib/addons/"}}</script>
+<script type="module">
+// One entry per student. The part after # in the link picks the model, for example 3d/#tamanna
+const MADE='Modelled by the student. Colours recreated to match ';
+const MODELS={
+ arvind:{title:'Curved Sword',by:'Arvind Thakur',ca:'CA3',turn:-90,texture:'models/arvind.jpg',rm:'models/arvind_rm.jpg',faces:7839,points:7860,note:MADE+'the images in his portfolio.'},
+ paree:{title:'Obsidian Shardblade',by:'Paree Rishi',ca:'CA3',texture:'models/paree.jpg',rm:'models/paree_rm.jpg',glow:'models/paree_glow.jpg',light:.7,faces:3108,points:3558,note:MADE+'the images in her portfolio.'},
+ rana:{title:'Textured Sword',by:'Rana Pratap Rai',ca:'CA3',texture:'models/rana.jpg',faces:518,points:351,note:'Remade by the student as a study of a downloaded game model. Texture painted by him.'},
+ shivam:{title:'Kepler-16b Sword',by:'Shivam Sharma',ca:'CA3',turn:90,texture:'models/shivam.jpg',rm:'models/shivam_rm.jpg',faces:4226,points:4517,note:MADE+'his renders.'},
+ tamanna:{title:'Celestial Sword',by:'Tamanna',ca:'CA3',texture:'models/tamanna.jpg',faces:8399,points:8436},
+ yatin:{title:'Winged Guard Sword',by:'Yatin Singh',ca:'CA3',texture:'models/yatin.jpg',rm:'models/yatin_rm.jpg',faces:1936,points:1955,note:'Modelled by the student and submitted without textures. The colours were added for this show.'}
+};
+import * as T from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const $=i=>document.getElementById(i), names=Object.keys(MODELS), pick=()=>Object.hasOwn(MODELS,location.hash.slice(1))?location.hash.slice(1):'tamanna';
+let box=new T.Vector3(1,2,.2), moved=false, mats={}, mesh=[], line=[], turn=0;
+const R=(()=>{try{return new T.WebGLRenderer({antialias:true})}catch{return null}})();
+if(!R) $('load').textContent='This browser cannot show 3D. Open the page in Chrome or Safari.';
+else{
+  R.setPixelRatio(Math.min(devicePixelRatio,2)); R.toneMapping=T.ACESFilmicToneMapping; R.toneMappingExposure=.8; document.body.prepend(R.domElement);
+  const S=new T.Scene(); S.background=new T.Color('#15171c'); S.environment=new T.PMREMGenerator(R).fromScene(new RoomEnvironment(),.04).texture;
+  const a=new T.DirectionalLight('#fff',1.6); a.position.set(2,3,4); const b=new T.DirectionalLight('#cfe0ff',1); b.position.set(-3,-1,-4); S.add(a,b);
+  const C=new T.PerspectiveCamera(32,1,.01,50), O=new OrbitControls(C,R.domElement); O.enableDamping=true; O.zoomToCursor=true; O.minDistance=.35; O.maxDistance=9; O.autoRotateSpeed=1.6;
+  O.addEventListener('start',()=>{O.autoRotate=false;moved=true});
+  const G=new T.Group(); S.add(G);
+  function view(){ // upright on a tall screen, lying down on a wide one
+    const w=innerWidth,h=innerHeight,wide=w>h; G.rotation.z=wide?Math.PI/2:0;
+    const bw=wide?box.y:box.x,bh=wide?box.x:box.y,top=92,bot=$('note').hidden?118:160,free=Math.max(.3,(h-top-bot)/h),t=Math.tan(C.fov*Math.PI/360);
+    const d=Math.max(bh/(2*t*free),bw/(2*t*(w/h)*.94))*1.08+box.z/2, off=(bot-top)/2/h*2*t*d;
+    O.target.set(0,-off,0); C.position.set(0,-off,d); O.update() }
+  function size(){ R.setSize(innerWidth,innerHeight,false); C.aspect=innerWidth/innerHeight; C.updateProjectionMatrix(); if(!moved)view() }
+  addEventListener('resize',size);
+  function mode(m){ mesh.forEach(o=>o.material=mats[m]); line.forEach(o=>o.visible=m==='wire'); document.querySelectorAll('[data-m]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.m===m)) }
+  document.querySelectorAll('[data-m]').forEach(x=>x.onclick=()=>mode(x.dataset.m));
+  $('reset').onclick=()=>{moved=false;view()};
+  async function show(){
+    const id=pick(), M=MODELS[id], mine=++turn; delete document.documentElement.dataset.ready;
+    $('title').textContent=M.title; $('by').textContent=`${M.by}, FNA408 ${M.ca}`; $('stat').textContent=`${M.faces.toLocaleString('en-IN')} faces, ${M.points.toLocaleString('en-IN')} points`;
+    $('note').textContent=M.note??''; $('note').hidden=!M.note; $('next').href='#'+names[(names.indexOf(id)+1)%names.length];
+    $('load').textContent='Loading the 3D model'; $('load').hidden=false;
+    G.traverse(o=>o.geometry?.dispose()); G.clear(); Object.values(mats).forEach(m=>{for(const k of ['map','roughnessMap','emissiveMap'])m[k]?.dispose();m.dispose()}); mats={}; mesh=[]; line=[];
+    try{
+      const tl=new T.TextureLoader(), [g,tx,rm,glow]=await Promise.all([new GLTFLoader().loadAsync(`models/${id}.glb`),...['texture','rm','glow'].map(k=>M[k]?tl.loadAsync(M[k]):null)]);
+      if(mine!==turn)return;
+      for(const t of [tx,rm,glow])if(t){if(t!==rm)t.colorSpace=T.SRGBColorSpace;t.flipY=false;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=Math.min(8,R.capabilities.getMaxAnisotropy())}
+      const offs={polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1,side:T.DoubleSide};
+      mats={tex:new T.MeshStandardMaterial({map:tx,roughness:rm?1:.36,metalness:rm?1:.35,roughnessMap:rm,metalnessMap:rm,emissiveMap:glow,emissive:glow?'#fff':'#000',emissiveIntensity:1.6,envMapIntensity:M.light??1,...offs}),solid:new T.MeshStandardMaterial({color:'#a9adb5',roughness:.75,metalness:0,...offs}),wire:new T.MeshBasicMaterial({color:'#15171c',...offs})};
+      g.scene.rotation.y=(M.turn??0)*Math.PI/180; g.scene.updateMatrixWorld(true);
+      g.scene.traverse(o=>{if(o.isLine){o.material=new T.LineBasicMaterial({color:'#ffb86b',transparent:true,opacity:.75});line.push(o)}else if(o.isMesh)mesh.push(o)});
+      new T.Box3().setFromObject(mesh[0]).getSize(box); G.add(g.scene); mode('tex');
+      $('load').hidden=true; document.querySelector('footer').hidden=false; moved=false; O.autoRotate=!matchMedia('(prefers-reduced-motion:reduce)').matches; size(); document.documentElement.dataset.ready='1';
+    }catch(e){ if(mine!==turn)return; console.error(e); $('load').textContent='The 3D model could not load. Check the internet connection and refresh the page.' }
+  }
+  addEventListener('hashchange',show); show();
+  R.setAnimationLoop(()=>{O.update();R.render(S,C)});
+}
+</script></body></html>
