@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Art in Motion AR</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--ink:#16181d;--wine:#9d174d}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--ink);color:#fff;color-scheme:dark;font:17px/1.5 Poppins,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow:hidden}
+#ar{position:fixed;inset:0;overflow:hidden;z-index:0}
+button,.btn{font-family:inherit;font-size:17px;line-height:1.2;font-weight:600;min-height:52px;padding:14px 22px;border:0;border-radius:10px;background:#fff;color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid #ff8fb8;outline-offset:3px}
+#start{position:fixed;inset:0;z-index:5;background:var(--wine);overflow:auto;display:flex;flex-direction:column}
+.film{height:22px;flex:none;background:repeating-linear-gradient(90deg,#fff 0 14px,transparent 14px 28px) 7px 6px/100% 10px no-repeat var(--ink)}
+.in{margin:auto;width:100%;max-width:520px;padding:28px 24px}
+h1{font-size:44px;line-height:1.05;margin:0 0 14px;font-weight:700}
+p{margin:0 0 18px}#go{width:100%}#msg{margin:16px 0 18px;min-height:1.5em}
+#start a{color:#fff}
+#hud{position:fixed;inset:auto 0 0 0;z-index:4;padding:14px 14px 20px;background:rgba(22,24,29,.86)}
+#hud p{margin:0 0 10px;font-size:16px}#hud b{display:block;font-size:18px}
+.row{display:flex;flex-wrap:wrap;gap:10px}.row>*{flex:1 1 130px;min-height:46px;padding:10px 12px;font-size:15px}
+.alt{background:transparent;color:#fff;box-shadow:inset 0 0 0 2px #fff}
+[hidden]{display:none!important}
+</style></head><body>
+<div id="ar"></div>
+<section id="start"><div class="film"></div><div class="in">
+<h1>This art moves.</h1>
+<p>Open the camera and point your phone at a film sheet. The video will play on the print itself, with sound.</p>
+<button id="go">Open camera</button>
+<p id="msg" role="status"></p>
+<p>Camera not working? Scan the other code on the sheet to watch the film on your phone.</p>
+</div><div class="film"></div></section>
+<div id="hud" hidden><p id="hint" role="status"></p><div class="row"><button id="snd" hidden>Turn sound off</button><a class="btn alt" id="full" hidden target="_blank" rel="noopener">Watch full film</a></div></div>
+<script type="importmap">{"imports":{"three":"./lib/three.js","three/addons/":"./lib/addons/"}}</script>
+<script type="module">
+// One entry per print, in the same order as the pictures inside media/targets.mind.
+const WORKS=[
+ {"title": "Crimson Matrix", "by": "Gracy David", "video": "media/crimson-matrix.mp4", "ratio": 0.5625, "film": "https://drive.google.com/file/d/1Fcb0obuLS6xSCNWJJcqoC5tyy_YNoYCP/view"},
+ {"title": "The Last Gateway", "by": "Jaskaran Singh", "video": "media/last-gateway.mp4", "ratio": 0.5625, "film": "https://drive.google.com/file/d/1uBiMCsNuMnSxhLlHCKOwFgmWBju7mlva/view"},
+ {"title": "The Forest of Memories", "by": "Priyanshi Pathak", "video": "media/forest-of-memories.mp4", "ratio": 0.5635, "film": "https://drive.google.com/file/d/1AUCVASs3Ey8aAhjf9h7hrknZ5Q6YImMt/view"},
+ {"title": "The Last Call", "by": "Vishal Singh Rana", "video": "media/last-call.mp4", "ratio": 0.4182, "film": "https://drive.google.com/file/d/1lFxtRGTYl7GI0OyYXSHiA8LRmaVkkuL6/view"},
+ {"title": "A Little Boat's Big Journey", "by": "Abhishek Verma", "video": "media/little-boat.mp4", "ratio": 0.5625, "film": "https://drive.google.com/file/d/1GlPzvAabf2-UZdOGvUGZ5pQBJTU1_xaS/view"},
+ {"title": "The Forgotten Portrait", "by": "Ashmeet Kour", "video": "media/forgotten-portrait.mp4", "ratio": 1.7778, "film": "https://drive.google.com/file/d/1360QYWmV_cGyql2Pyh5tqjp_JuXEZnY5/view"},
+ {"title": "Lost Explorer", "by": "Ashutosh", "video": "media/lost-explorer.mp4", "ratio": 0.5625, "film": "https://drive.google.com/file/d/1sirf2r1XNZQuTVzwcgHWQb3nvJgZqhN9/view"},
+ {"title": "The Weight Behind the Door", "by": "Geetanjali", "video": "media/weight-behind-the-door.mp4", "ratio": 0.5625, "film": "https://drive.google.com/file/d/1v1vcEpsbnDPzxZyKgaBuQLXJITACkrs8/view"},
+ {"title": "Acorn's Life", "by": "Gurkamalpreet Kaur", "video": "media/acorns-life.mp4", "ratio": 0.5625, "film": "https://drive.google.com/file/d/1Wv1zsiFNLOTEFM8NuJKp1NCy4ZOYDu7e/view"},
+ {"title": "The Boy and the Fairies", "by": "Ishwariya Singh", "video": "media/boy-and-fairies.mp4", "ratio": 0.5625, "film": "https://drive.google.com/file/d/1Rtdwo3cyBJbPd7ww0oJZlv_kLMqvdt3a/view"},
+ {"title": "Animated Short Film", "by": "Sonali Sharma", "video": "media/sonali-short-film.mp4", "ratio": 0.5625, "film": "https://drive.google.com/file/d/1Zi0bLmCMU3LhJV-MT-HU7gjuGXxI9CoX/view"},
+ {"title": "Pizza Promo", "by": "Anuradha", "video": "media/anuradha-pizza.mp4", "ratio": 1.7778, "film": "https://drive.google.com/file/d/1P871Md0GvHEBzxDiYbrglveV5dMVwpHx/view"},
+ {"title": "Heineken Promo", "by": "Debopriya Rana", "video": "media/debopriya-heineken.mp4", "ratio": 0.5625, "film": "https://drive.google.com/file/d/1RPG7JdLnOyptQv1DbJZAhUXU8jv7uUIG/view", "silent": true},
+ {"title": "CGI Ad", "by": "Debopriya Rana", "video": "media/debopriya-cgi-ad.mp4", "ratio": 0.5627, "film": "https://drive.google.com/file/d/1PlZ4XbgPfJeZlKm2q1R7Exn4p0yQs-I5/view"},
+ {"title": "Swiggy Promo", "by": "Deeksha Yadav", "video": "media/deeksha-swiggy.mp4", "ratio": 0.5625, "film": "https://drive.google.com/file/d/1UMKGj52ZhOH2Z_gzIi1oe34QPgFE0sfY/view"},
+ {"title": "Headphones CGI Ad", "by": "Deeksha Yadav", "video": "media/deeksha-headphones.mp4", "ratio": 0.5625, "film": "https://drive.google.com/file/d/1dr5YTcxUgi3IR2v9Q6DNj8jldAmi750W/view"},
+ {"title": "Spotify Promo", "by": "Dudekula Ganimahammad", "video": "media/gani-spotify.mp4", "ratio": 0.565, "film": "https://drive.google.com/file/d/1mwvAIEOSYKioUANlvLXCogxS7DBRrvnv/view", "silent": true},
+ {"title": "Kinetic Typography", "by": "Mehar Kaur", "video": "media/mehar-kinetic-typography.mp4", "ratio": 0.5627, "film": "https://drive.google.com/file/d/1F7airA4xC_-5efONqbzZ5UiD1AenJgxu/view"},
+ {"title": "Punjab Tourism Promo", "by": "Mehar Kaur", "video": "media/punjab-tourism.mp4", "ratio": 0.5625, "film": "https://drive.google.com/file/d/1fII2zRiCk-N-ZlCftH2oTXsW_q0fn9Tg/view"},
+ {"title": "Kinetic Typography", "by": "Neivisienuo Zuyie", "video": "media/neivi-giving-up.mp4", "ratio": 0.5627, "film": "https://drive.google.com/file/d/1lrvmoxGxlKm74c1fKWXMiWLLDzQhbVer/view"},
+ {"title": "Duolingo Promo", "by": "Neivisienuo Zuyie", "video": "media/neivi-duolingo.mp4", "ratio": 0.5625, "film": "https://drive.google.com/file/d/1fcCT-DXw-WKQKtj5XAsmwqAEzqoXw2V5/view"},
+ {"title": "Arih Noodles Promo", "by": "Priti Anand", "video": "media/arih-noodles.mp4", "ratio": 0.5625, "film": "https://drive.google.com/file/d/1Snd9hmCpx-vjzRwNFSzehY3OzMU2fHkz/view"},
+ {"title": "3D Headphones CGI Ad", "by": "Priti Anand", "video": "media/headphones-3d.mp4", "ratio": 0.5625, "film": "https://drive.google.com/file/d/1tSmA5nrN9PZvfkWqOKcxgUxVHY-1r23o/view"},
+ {"title": "How Are You: Typography", "by": "Priyakshi Das", "video": "media/priyakshi-typography.mp4", "ratio": 0.4805, "film": "https://drive.google.com/file/d/1j_a_Uv232lCXTLR8JNZaaa5GizvBpSzp/view"},
+ {"title": "Lay's Promo", "by": "Simran Bains", "video": "media/simran-lays.mp4", "ratio": 0.5625, "film": "https://drive.google.com/file/d/133Y0eekqkSzTeugSyUImszQi2pgq14p1/view", "silent": true},
+ {"title": "Slingshot Ball Animation", "by": "Sonpal", "video": "media/sonpal-slingshot.mp4", "ratio": 0.5625, "film": "https://drive.google.com/file/d/1nAPgHldWi79ZT1oljUevOyyvD_iHY2VM/view"},
+ {"title": "Nothing Phone Promo", "by": "Sonpal", "video": "media/sonpal-nothing-phone.mp4", "ratio": 0.565, "film": "https://drive.google.com/file/d/1ruFHzj1N9-XRPmpI5mmZ39cb5T4penDt/view"},
+ {"title": "Nike Promo", "by": "Sumandeep Kaur", "video": "media/sumandeep-nike.mp4", "ratio": 0.565, "film": "https://drive.google.com/file/d/14HzXkcvJoLhAkO9yn4i_JeVudKP_QJLV/view"}
+];
+const $=i=>document.getElementById(i), say=t=>$('msg').textContent=t;
+let sound=true, now=null, loaded=-1;
+// One video element is reused for every film: phones let it play with sound after the first tap.
+const v=document.createElement('video'), at=WORKS.map(()=>0), meshes=[];
+v.loop=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';
+const label=()=>$('snd').textContent=sound?'Turn sound off':'Turn sound on';
+const look=()=>{$('hint').textContent='Point the camera at a film sheet and fit the whole picture in view.';$('snd').hidden=$('full').hidden=true};
+function load(i){ if(loaded===i)return; loaded=i; v.src=WORKS[i].video; if(at[i])v.addEventListener('loadedmetadata',()=>{if(loaded===i)v.currentTime=at[i]},{once:true}) }
+function name(w,note){ const b=document.createElement('b'); b.textContent=w.title; $('hint').replaceChildren(b,w.by+(note||'')) }
+function play(){ v.muted=!sound; label();
+  v.play().catch(e=>{if(e.name!=='NotAllowedError')return;sound=false;v.muted=true;label();v.play().catch(()=>{})}) }
+// Until the film has a picture to show, leave the print visible.
+const show=()=>{ if(now===null||loaded!==now||v.readyState<2)return; meshes[now].visible=true; name(WORKS[now]) };
+v.addEventListener('playing',show); v.addEventListener('timeupdate',show);
+v.addEventListener('error',()=>{ if(now!==null)name(WORKS[now],'. The film did not load. Tap Watch full film.'); loaded=-1 });
+$('go').onclick=async()=>{
+  $('go').disabled=true; say('Asking for the camera');
+  load(0); v.play().then(()=>{if(now===null){v.pause();v.currentTime=0}}).catch(()=>{});
+  try{ const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}}); s.getTracks().forEach(t=>t.stop()); }
+  catch(e){ $('go').disabled=false;
+    say(!navigator.mediaDevices?'This browser cannot open the camera. Open this page in Chrome or Safari.':e.name==='NotAllowedError'?'The camera was not allowed. Allow it, then tap the button again. If nothing is asked, open this page in Chrome or Safari.':e.name==='NotFoundError'?'No camera was found on this device.':'The camera could not start. Close other apps that use it and try again.'); return }
+  try{
+    say('Getting the prints ready. This can take a few seconds.');
+    const [T,{MindARThree}]=await Promise.all([import('three'),import('./lib/mindar-image-three.prod.js')]);
+    const ar=new MindARThree({container:$('ar'),imageTargetSrc:'media/targets.mind',maxTrack:1,uiLoading:'no',uiScanning:'no',uiError:'no',filterMinCF:0.0005,filterBeta:0.01,missTolerance:10});
+    const tx=new T.VideoTexture(v); tx.colorSpace=T.SRGBColorSpace;
+    const mat=new T.MeshBasicMaterial({map:tx});
+    WORKS.forEach((w,i)=>{
+      const m=meshes[i]=new T.Mesh(new T.PlaneGeometry(1,w.ratio),mat); m.visible=false;
+      const a=ar.addAnchor(i); a.group.add(m);
+      a.onTargetFound=()=>{now=i;$('full').href=w.film;$('snd').hidden=!!w.silent;$('full').hidden=false;name(w,'. Loading the film');load(i);play();show()};
+      a.onTargetLost=()=>{if(loaded===i){v.pause();at[i]=v.currentTime}m.visible=false;if(now===i){now=null;look()}};
+    });
+    await ar.start();
+    ar.renderer.outputColorSpace=T.SRGBColorSpace;
+    ar.renderer.setAnimationLoop(()=>ar.renderer.render(ar.scene,ar.camera));
+    $('start').hidden=true;$('hud').hidden=false;look(); document.documentElement.dataset.ready='1';
+  }catch(e){ console.error(e); $('go').disabled=false; say('The AR view could not load. Check the internet connection and try again.') }
+};
+$('snd').onclick=()=>{sound=!sound;v.muted=!sound;label();if(v.paused&&now!==null)play()};
+</script></body></html>
